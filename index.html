@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Daily Expense Tracker (JPY ↔ MYR)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.5, maximum-scale=5.0, user-scalable=yes">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Expense Tracker">
+  <link rel="manifest" href="./manifest.json">
+  <script src="./jspdf.umd.min.js" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      min-height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      touch-action: pan-x pan-y pinch-zoom;
+    }
+
+    .app {
+      max-width: 460px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background: #f8fafc;
+    }
+
+    /* Sticky Top Zone */
+    .sticky-top {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #f8fafc;
+      padding: 8px 10px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+
+    /* 1. Header */
+    .header {
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .flag {
+      width: 26px;
+      height: 18px;
+      border-radius: 3px;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .clock {
+      text-align: right;
+      font-size: 10px;
+      color: #cbd5e1;
+      line-height: 1.25;
+    }
+
+    .clock strong {
+      color: #38bdf8;
+      display: block;
+    }
+
+    /* Simple Card */
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 7px 10px;
+    }
+
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    /* 2. Quick Converter */
+    .conv-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .conv-box {
+      display: flex;
+      align-items: center;
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 2px 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .conv-box input {
+      border: none;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      min-width: 0;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 2px;
+    }
+
+    .conv-box select {
+      border: none;
+      border-left: 1px solid #cbd5e1;
+      background: transparent;
+      outline: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: #2563eb;
+      padding-left: 4px;
+    }
+
+    .swap-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 13px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* 3. Exchange Rate */
+    .rate-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .mini-field {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    .mini-field input {
+      border: none;
+      background: transparent;
+      outline: none;
+      width: 55%;
+      text-align: right;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .status {
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .status.live { color: #16a34a; }
+    .status.offline { color: #d97706; }
+
+    /* 4. Sticky Budget & Totals */
+    .budget-card {
+      background: #2563eb;
+      color: #fff;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .budget-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .b-box {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .b-box input {
+      border: none;
+      background: transparent;
+      outline: none;
+      color: #fff;
+      width: 58%;
+      text-align: right;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .totals-bar {
+      display: flex;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.25);
+      padding: 5px 8px;
+      border-radius: 8px;
+      font-size: 10.5px;
+    }
+
+    .totals-bar.over {
+      background: #dc2626;
+    }
+
+    .totals-bar strong {
+      display: block;
+      font-size: 12px;
+    }
+
+    /* Scrollable Workspace */
+    .workspace {
+      flex: 1;
+      padding: 8px 10px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Add Bar */
+    .add-bar {
+      display: flex;
+      gap: 6px;
+    }
+
+    .add-bar input[type="text"] {
+      flex: 1.5;
+      min-width: 0;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .add-bar input[type="number"] {
+      flex: 1;
+      min-width: 0;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .btn-add {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 0 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-reset {
+      background: #e2e8f0;
+      color: #475569;
+      border: none;
+      padding: 0 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Clean Expense List */
+    .list-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 110px;
+    }
+
+    .list-header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-clear-all {
+      background: #fee2e2;
+      color: #dc2626;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-clear-all:active {
+      transform: scale(0.95);
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 16px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      background: #f8fafc;
+      border-radius: 8px;
+      gap: 8px;
+    }
+
+    .item-name {
+      font-size: 13px;
+      font-weight: 600;
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-vals {
+      text-align: right;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .item-vals span {
+      display: block;
+      font-size: 10.5px;
+      color: #64748b;
+    }
+
+    .item-btns {
+      display: flex;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Compact Icon Footer Bar: Save + PDF + View + Close */
+    .footer-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 10px;
+      padding-top: 2px;
+    }
+
+    .btn-icon-action {
+      width: 44px;
+      height: 38px;
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.1s, background 0.2s;
+    }
+
+    .btn-icon-action.pdf-btn {
+      background: #e11d48;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .btn-icon-action.secondary {
+      background: #2563eb;
+    }
+
+    .btn-icon-action.danger {
+      background: #475569;
+    }
+
+    .btn-icon-action:active {
+      transform: scale(0.95);
+    }
+
+    .badge-count {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 700;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 99px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+      border: 1.5px solid #f8fafc;
+    }
+
+    /* Toast Notification */
+    .toast-banner {
+      position: fixed;
+      bottom: 65px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 200;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 420px;
+      max-height: 82dvh;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal-head {
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .modal-body {
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* PDF Choice Buttons */
+    .pdf-choice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .choice-card-btn {
+      border: 1.5px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0f172a;
+      transition: transform 0.1s, border-color 0.2s;
+    }
+
+    .choice-card-btn:active {
+      transform: scale(0.96);
+    }
+
+    .choice-card-btn.whatsapp {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+
+    .choice-card-btn.phone {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1e40af;
+    }
+
+    /* Saved Files Cards */
+    .saved-file-card {
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .saved-file-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .saved-file-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .saved-file-meta {
+      font-size: 10.5px;
+      color: #64748b;
+    }
+
+    .saved-file-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-pill-btn {
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #0f172a;
+      border-radius: 6px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-pill-btn.danger {
+      color: #dc2626;
+      border-color: #fecaca;
+    }
+
+    .file-preview-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      padding: 8px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      display: none;
+    }
+
+    .file-preview-box.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <!-- STICKY TOP -->
+  <div class="sticky-top">
+    <!-- 1. Header -->
+    <div class="header">
+      <div class="brand">
+        <div class="flag" title="Japan">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="100%" height="100%">
+            <rect width="900" height="600" fill="#FFFFFF"/>
+            <circle cx="450" cy="300" r="180" fill="#BC002D"/>
+          </svg>
+        </div>
+        <h1>Expense Tracker</h1>
+      </div>
+      <div class="clock">
+        <span id="dateDisplay">--</span>
+        <strong id="timeDisplay">--:--:--</strong>
+      </div>
+    </div>
+
+    <!-- 2. Quick Converter -->
+    <div class="card">
+      <div class="row-between">
+        <span>Converter</span>
+        <span id="quickConverterRateInfo" style="color:#2563eb;">1 MYR = 34.50 JPY</span>
+      </div>
+      <div class="conv-row">
+        <div class="conv-box">
+          <input type="number" id="convAmountLeft" value="1" min="0" step="any" oninput="convertLeftToRight()" />
+          <select id="convCurrencyLeft" onchange="convertLeftToRight()">
+            <option value="MYR" selected>MYR</option>
+            <option value="JPY">JPY</option>
+            <option value="USD">USD</option>
+            <option value="INR">INR</option>
+            <option value="SGD">SGD</option>
+            <option value="EUR">EUR</option>
+            <option value="GBP">GBP</option>
+            <option value="THB">THB</option>
+            <option value="IDR">IDR</option>
+            <option value="AUD">AUD</option>
+          </select>
+        </div>
+        <button class="swap-btn" type="button" onclick="swapConverterCurrencies()">⇄</button>
+        <div class="conv-box">
+          <input type="number" id="convAmountRight" value="34.50" min="0" step="any" oninput="convertRightToLeft()" />
+          <select id="convCurrencyRight" onchange="convertLeftToRight()">
+            <option value="MYR">MYR</option>
+            <option value="JPY" selected>JPY</option>
+            <option value="USD">USD</option>
+            <option value="INR">INR</option>
+            <option value="SGD">SGD</option>
+            <option value="EUR">EUR</option>
+            <option value="GBP">GBP</option>
+            <option value="THB">THB</option>
+            <option value="IDR">IDR</option>
+            <option value="AUD">AUD</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Exchange Rate -->
+    <div class="card">
+      <div class="row-between">
+        <span>Rate</span>
+        <span class="status" id="rateStatus">Checking...</span>
+      </div>
+      <div class="rate-grid">
+        <div class="mini-field">
+          <span>1 JPY → RM</span>
+          <input type="number" id="jpyToMyrInput" step="0.0001" value="0.0290" oninput="syncFromJpyRate(); syncBudgetFromJPY(); updateTable(); updateTotals(); convertLeftToRight(); manualSave();" />
+        </div>
+        <div class="mini-field">
+          <span>1 MYR → ¥</span>
+          <input type="number" id="myrToJpyInput" step="0.01" value="34.50" oninput="syncFromMyrRate(); syncBudgetFromJPY(); updateTable(); updateTotals(); convertLeftToRight(); manualSave();" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Sticky Budget & Totals -->
+    <div class="budget-card">
+      <div class="budget-inputs">
+        <div class="b-box">
+          <span>Budget ¥</span>
+          <input type="number" id="budgetInputJPY" placeholder="0" value="0" oninput="syncBudgetFromJPY(); updateTotals(); manualSave();" />
+        </div>
+        <div class="b-box">
+          <span>Budget RM</span>
+          <input type="number" id="budgetInputMYR" placeholder="0.00" value="0" oninput="syncBudgetFromMYR(); updateTotals(); manualSave();" />
+        </div>
+      </div>
+      <div class="totals-bar" id="budgetDisplayWrapper">
+        <div>
+          Spent
+          <strong>¥<span id="totalJPY">0</span> (RM<span id="totalMYR">0.00</span>)</strong>
+        </div>
+        <div style="text-align:right;">
+          Remaining
+          <strong>¥<span id="remainingBudgetJPY">0</span> (RM<span id="remainingBudgetMYR">0.00</span>)</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WORKSPACE -->
+  <div class="workspace">
+    <!-- Add Expense -->
+    <div class="add-bar">
+      <input type="text" id="category" placeholder="Item" />
+      <input type="number" id="amount" placeholder="¥ JPY" />
+      <button class="btn-add" id="addBtn" onclick="addExpense()">Add</button>
+      <button class="btn-reset" onclick="clearTotals()">Reset</button>
+    </div>
+
+    <!-- Expenses List -->
+    <div class="card list-card">
+      <div class="row-between">
+        <span>Expenses</span>
+        <div class="list-header-right">
+          <span id="itemCount">0</span>
+          <button class="btn-clear-all" id="clearAllBtn" onclick="clearAllExpenses()" style="display:none;">Clear All</button>
+        </div>
+      </div>
+      <div class="list" id="expenseListContainer">
+        <div class="empty">No expenses yet</div>
+      </div>
+    </div>
+
+    <!-- Icon-Only Footer Bar: Save + PDF + View + Close -->
+    <div class="footer-bar">
+      <button class="btn-icon-action" id="saveBtn" onclick="saveAndDownloadReport()" title="Save Report">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+          <polyline points="17 21 17 13 7 13 7 21"></polyline>
+          <polyline points="7 3 7 8 15 8"></polyline>
+        </svg>
+      </button>
+
+      <button class="btn-icon-action pdf-btn" id="pdfActionBtn" onclick="openPdfChoiceModal()" title="Save or Share PDF">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+        </svg>
+        <span style="font-size:8.5px; line-height:1;">PDF</span>
+      </button>
+
+      <button class="btn-icon-action secondary" id="viewFilesBtn" onclick="openSavedFilesModal()" title="View Saved Reports">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <span class="badge-count" id="savedFilesBadge" style="display:none;">0</span>
+      </button>
+
+      <button class="btn-icon-action danger" id="closeAppBtn" onclick="closeApp()" title="Close App">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Banner -->
+<div class="toast-banner" id="toastBanner">Saved</div>
+
+<!-- PDF Action Choice Modal -->
+<div class="modal-backdrop" id="pdfChoiceModal" onclick="if(event.target===this) closePdfChoiceModal()">
+  <div class="modal-box" style="max-width: 340px;">
+    <div class="modal-head">
+      <span>PDF Options</span>
+      <button class="modal-close" onclick="closePdfChoiceModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="pdf-choice-grid">
+        <button class="choice-card-btn phone" onclick="executePdfAction(false)">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Save in Phone</span>
+        </button>
+
+        <button class="choice-card-btn whatsapp" onclick="executePdfAction(true)">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+          </svg>
+          <span>Send to WhatsApp</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Saved Files Modal -->
+<div class="modal-backdrop" id="savedFilesModal" onclick="if(event.target===this) closeSavedFilesModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span>Saved Reports</span>
+      <button class="modal-close" onclick="closeSavedFilesModal()">×</button>
+    </div>
+    <div class="modal-body" id="savedFilesList">
+      <div class="empty">No saved files yet</div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const OFFLINE_JPY_TO_MYR = 0.0290;
+  const OFFLINE_MYR_TO_JPY = 34.50;
+
+  let myrRates = {
+    MYR: 1,
+    JPY: 34.50,
+    USD: 0.225,
+    INR: 18.80,
+    SGD: 0.302,
+    EUR: 0.208,
+    GBP: 0.177,
+    THB: 7.72,
+    IDR: 3580.0,
+    AUD: 0.345
+  };
+
+  let totalJPY = 0;
+  let expenseList = [];
+  let editIndex = null;
+  let todayStr = "";
+
+  function showToast(msg) {
+    const el = document.getElementById("toastBanner");
+    el.textContent = msg;
+    el.classList.add("show");
+    setTimeout(() => el.classList.remove("show"), 2800);
+  }
+
+  // ==========================================
+  // NATIVE ANDROID CLOSE APP HANDLER
+  // ==========================================
+  function closeApp() {
+    manualSave();
+    if (window.AndroidNative && typeof window.AndroidNative.closeApp === "function") {
+      window.AndroidNative.closeApp();
+      return;
+    }
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
+      window.Capacitor.Plugins.App.exitApp();
+      return;
+    }
+    window.close();
+  }
+
+  // ==========================================
+  // PDF CHOICE MODAL & GENERATOR
+  // ==========================================
+  function openPdfChoiceModal() {
+    document.getElementById("pdfChoiceModal").classList.add("open");
+  }
+
+  function closePdfChoiceModal() {
+    document.getElementById("pdfChoiceModal").classList.remove("open");
+  }
+
+  function buildPDFDocument(jpyToMyr, myrToJpy, budgetJPY, budgetMYR, totalMYR) {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+
+    // Header
+    doc.setFillColor(15, 23, 42);
+    doc.rect(0, 0, 210, 32, "F");
+
+    // Japan Flag Accent
+    doc.setFillColor(255, 255, 255);
+    doc.rect(14, 9, 12, 8, "F");
+    doc.setFillColor(188, 0, 45);
+    doc.circle(20, 13, 2.3, "F");
+
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text("Daily Expense Report (Japan)", 30, 15);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    doc.setTextColor(148, 163, 184);
+    doc.text(`Date: ${todayStr}  |  Rate: 1 JPY = ${jpyToMyr.toFixed(4)} MYR (1 MYR = ${myrToJpy.toFixed(2)} JPY)`, 14, 24);
+
+    // Budget & Totals Box
+    const remJPY = budgetJPY - totalJPY;
+    const remMYR = budgetMYR - totalMYR;
+
+    doc.setFillColor(241, 245, 249);
+    doc.roundedRect(14, 38, 182, 24, 3, 3, "F");
+
+    doc.setTextColor(15, 23, 42);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text("Starting Budget", 20, 46);
+    doc.text("Total Spent", 85, 46);
+    doc.text("Remaining Budget", 145, 46);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    doc.text(`JPY ${budgetJPY.toFixed(0)} (RM ${budgetMYR.toFixed(2)})`, 20, 54);
+    doc.setTextColor(37, 99, 235);
+    doc.setFont("helvetica", "bold");
+    doc.text(`JPY ${totalJPY.toFixed(0)} (RM ${totalMYR.toFixed(2)})`, 85, 54);
+
+    doc.setTextColor(remJPY < 0 ? 220 : 22, remJPY < 0 ? 38 : 163, remJPY < 0 ? 38 : 74);
+    doc.text(`JPY ${remJPY.toFixed(0)} (RM ${remMYR.toFixed(2)})`, 145, 54);
+
+    // Table Header
+    let y = 72;
+    doc.setFillColor(37, 99, 235);
+    doc.rect(14, y, 182, 9, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text("#", 18, y + 6);
+    doc.text("Item Description", 28, y + 6);
+    doc.text("Amount (JPY)", 135, y + 6, { align: "right" });
+    doc.text("Converted (MYR)", 190, y + 6, { align: "right" });
+
+    y += 14;
+    doc.setFont("helvetica", "normal");
+
+    if (expenseList.length === 0) {
+      doc.setTextColor(100, 116, 139);
+      doc.text("No expense items recorded.", 18, y);
+      y += 8;
+    } else {
+      expenseList.forEach((item, idx) => {
+        if (y > 270) {
+          doc.addPage();
+          y = 20;
+        }
+        if (idx % 2 === 1) {
+          doc.setFillColor(248, 250, 252);
+          doc.rect(14, y - 5, 182, 8, "F");
+        }
+        const conv = item.amount * jpyToMyr;
+        doc.setTextColor(15, 23, 42);
+        doc.text(String(idx + 1), 18, y);
+        doc.text(String(item.category).substring(0, 45), 28, y);
+        doc.text(`JPY ${item.amount.toFixed(0)}`, 135, y, { align: "right" });
+        doc.text(`RM ${conv.toFixed(2)}`, 190, y, { align: "right" });
+        y += 8;
+      });
+    }
+
+    y += 4;
+    doc.setDrawColor(203, 213, 225);
+    doc.line(14, y, 196, y);
+    y += 7;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.text("TOTAL", 28, y);
+    doc.text(`JPY ${totalJPY.toFixed(0)}`, 135, y, { align: "right" });
+    doc.text(`RM ${totalMYR.toFixed(2)}`, 190, y, { align: "right" });
+
+    return doc;
+  }
+
+  async function executePdfAction(shareToWhatsApp) {
+    closePdfChoiceModal();
+    manualSave();
+
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      alert("PDF engine loading, please try again.");
+      return;
+    }
+
+    const jpyToMyr = getConversionRate();
+    const myrToJpy = getReverseRate();
+    const budgetJPY = parseFloat(document.getElementById("budgetInputJPY").value) || 0;
+    const budgetMYR = parseFloat(document.getElementById("budgetInputMYR").value) || 0;
+    const totalMYR = totalJPY * jpyToMyr;
+
+    const doc = buildPDFDocument(jpyToMyr, myrToJpy, budgetJPY, budgetMYR, totalMYR);
+    const pdfBase64 = doc.output("datauristring").split(",")[1];
+    const timestamp = new Date().toTimeString().slice(0, 5).replace(":", "");
+    const fileName = `Japan_Expenses_${todayStr.replace(/ /g, "_")}_${timestamp}.pdf`;
+
+    if (window.AndroidNative && typeof window.AndroidNative.handlePdf === "function") {
+      window.AndroidNative.handlePdf(fileName, pdfBase64, shareToWhatsApp);
+      return;
+    }
+
+    const byteChars = atob(pdfBase64);
+    const byteNums = new Array(byteChars.length);
+    for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+    const pdfBlob = new Blob([new Uint8Array(byteNums)], { type: "application/pdf" });
+
+    if (shareToWhatsApp && navigator.canShare) {
+      const file = new File([pdfBlob], fileName, { type: "application/pdf" });
+      if (navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: fileName });
+          return;
+        } catch (e) {}
+      }
+    }
+
+    const url = URL.createObjectURL(pdfBlob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Downloaded ${fileName}`);
+  }
+
+  // ==========================================
+  // INDEXEDDB STORAGE ENGINE
+  // ==========================================
+  const DB_NAME = "JapanExpenseTrackerDB";
+  const DB_VERSION = 1;
+  const STATE_STORE = "trackerState";
+  const FILES_STORE = "savedReports";
+  let dbInstance = null;
+
+  function openTrackerDB() {
+    return new Promise((resolve, reject) => {
+      if (dbInstance) return resolve(dbInstance);
+      const request = indexedDB.open(DB_NAME, DB_VERSION);
+      request.onupgradeneeded = (event) => {
+        const db = event.target.result;
+        if (!db.objectStoreNames.contains(STATE_STORE)) {
+          db.createObjectStore(STATE_STORE, { keyPath: "id" });
+        }
+        if (!db.objectStoreNames.contains(FILES_STORE)) {
+          db.createObjectStore(FILES_STORE, { keyPath: "id", autoIncrement: true });
+        }
+      };
+      request.onsuccess = (event) => {
+        dbInstance = event.target.result;
+        resolve(dbInstance);
+      };
+      request.onerror = (event) => reject(event.target.error);
+    });
+  }
+
+  async function saveStateToIndexedDB(stateObj) {
+    try {
+      const db = await openTrackerDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STATE_STORE, "readwrite");
+        tx.objectStore(STATE_STORE).put({ id: "current", ...stateObj, updatedAt: Date.now() });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+      console.warn("IndexedDB save failed:", err);
+    }
+  }
+
+  async function loadStateFromIndexedDB() {
+    try {
+      const db = await openTrackerDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STATE_STORE, "readonly");
+        const req = tx.objectStore(STATE_STORE).get("current");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (err) {
+      return null;
+    }
+  }
+
+  async function saveReportFileToIndexedDB(fileName, content, totalJpyVal, totalMyrVal) {
+    try {
+      const db = await openTrackerDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(FILES_STORE, "readwrite");
+        tx.objectStore(FILES_STORE).add({
+          fileName,
+          content,
+          dateStr: todayStr,
+          totalJPY: totalJpyVal,
+          totalMYR: totalMyrVal,
+          createdAt: Date.now()
+        });
+        tx.oncomplete = () => {
+          updateSavedFilesBadge();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+      console.warn("Failed to store report:", err);
+    }
+  }
+
+  async function getAllSavedReports() {
+    try {
+      const db = await openTrackerDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(FILES_STORE, "readonly");
+        const req = tx.objectStore(FILES_STORE).getAll();
+        req.onsuccess = () => resolve((req.result || []).reverse());
+        req.onerror = () => reject(req.error);
+      });
+    } catch (err) {
+      return [];
+    }
+  }
+
+  async function deleteSavedReport(id) {
+    try {
+      const db = await openTrackerDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(FILES_STORE, "readwrite");
+        tx.objectStore(FILES_STORE).delete(id);
+        tx.oncomplete = () => {
+          updateSavedFilesBadge();
+          renderSavedFilesList();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (err) {
+      console.warn(err);
+    }
+  }
+
+  async function updateSavedFilesBadge() {
+    const reports = await getAllSavedReports();
+    const badge = document.getElementById("savedFilesBadge");
+    if (reports.length > 0) {
+      badge.textContent = reports.length;
+      badge.style.display = "flex";
+    } else {
+      badge.style.display = "none";
+    }
+  }
+
+  // ==========================================
+  // MODAL VIEWER FOR SAVED FILES
+  // ==========================================
+  function openSavedFilesModal() {
+    document.getElementById("savedFilesModal").classList.add("open");
+    renderSavedFilesList();
+  }
+
+  function closeSavedFilesModal() {
+    document.getElementById("savedFilesModal").classList.remove("open");
+  }
+
+  async function renderSavedFilesList() {
+    const container = document.getElementById("savedFilesList");
+    const reports = await getAllSavedReports();
+
+    if (reports.length === 0) {
+      container.innerHTML = `<div class="empty">No saved files yet</div>`;
+      return;
+    }
+
+    container.innerHTML = "";
+    reports.forEach((rep) => {
+      const timeLabel = new Date(rep.createdAt).toLocaleTimeString('en-JP', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      });
+      const card = document.createElement("div");
+      card.className = "saved-file-card";
+      card.innerHTML = `
+        <div class="saved-file-top">
+          <div>
+            <div class="saved-file-title">${rep.fileName}</div>
+            <div class="saved-file-meta">${rep.dateStr} • ${timeLabel} • ¥${Number(rep.totalJPY || 0).toFixed(0)}</div>
+          </div>
+          <div class="saved-file-actions">
+            <button class="mini-pill-btn" onclick="togglePreview(${rep.id})">View</button>
+            <button class="mini-pill-btn" onclick="redownloadReport(${rep.id})">⬇️</button>
+            <button class="mini-pill-btn danger" onclick="deleteSavedReport(${rep.id})">🗑️</button>
+          </div>
+        </div>
+        <div class="file-preview-box" id="preview-${rep.id}">${rep.content}</div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  function togglePreview(id) {
+    const el = document.getElementById(`preview-${id}`);
+    if (el) el.classList.toggle("show");
+  }
+
+  async function redownloadReport(id) {
+    const reports = await getAllSavedReports();
+    const found = reports.find(r => r.id === id);
+    if (!found) return;
+    triggerBlobDownload(found.fileName, found.content);
+  }
+
+  function triggerBlobDownload(fileName, content) {
+    const blob = new Blob([content], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ==========================================
+  // JAPAN CLOCK & CURRENCY LOGIC (Asia/Tokyo)
+  // ==========================================
+  const japanDateFormatter = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Tokyo',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  });
+
+  const japanTimeFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Tokyo',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true
+  });
+  
+  function updateClockDisplays() {
+    const now = new Date();
+    todayStr = japanDateFormatter.format(now);
+    document.getElementById("dateDisplay").textContent = todayStr;
+    document.getElementById("timeDisplay").textContent = japanTimeFormatter.format(now) + " JST";
+  }
+  
+  updateClockDisplays();
+  setInterval(updateClockDisplays, 1000);
+
+  function getRateFromMYR(currency) {
+    if (currency === "MYR") return 1;
+    if (currency === "JPY") return getReverseRate();
+    return myrRates[currency] || 1;
+  }
+
+  function convertLeftToRight() {
+    const leftVal = parseFloat(document.getElementById("convAmountLeft").value);
+    const leftCurr = document.getElementById("convCurrencyLeft").value;
+    const rightCurr = document.getElementById("convCurrencyRight").value;
+    const crossRate = getRateFromMYR(rightCurr) / getRateFromMYR(leftCurr);
+
+    document.getElementById("quickConverterRateInfo").textContent = `1 ${leftCurr} = ${crossRate.toFixed(4)} ${rightCurr}`;
+    document.getElementById("convAmountRight").value = !isNaN(leftVal) ? (leftVal * crossRate).toFixed(2) : "";
+  }
+
+  function convertRightToLeft() {
+    const rightVal = parseFloat(document.getElementById("convAmountRight").value);
+    const leftCurr = document.getElementById("convCurrencyLeft").value;
+    const rightCurr = document.getElementById("convCurrencyRight").value;
+    const reverseCrossRate = getRateFromMYR(leftCurr) / getRateFromMYR(rightCurr);
+
+    document.getElementById("convAmountLeft").value = !isNaN(rightVal) ? (rightVal * reverseCrossRate).toFixed(2) : "";
+  }
+
+  function swapConverterCurrencies() {
+    const left = document.getElementById("convCurrencyLeft");
+    const right = document.getElementById("convCurrencyRight");
+    [left.value, right.value] = [right.value, left.value];
+    convertLeftToRight();
+  }
+
+  function syncFromJpyRate() {
+    const jpyRate = parseFloat(document.getElementById("jpyToMyrInput").value);
+    if (!isNaN(jpyRate) && jpyRate > 0) {
+      const reverse = (1 / jpyRate).toFixed(2);
+      document.getElementById("myrToJpyInput").value = reverse;
+      myrRates.JPY = parseFloat(reverse);
+    }
+  }
+
+  function syncFromMyrRate() {
+    const myrRate = parseFloat(document.getElementById("myrToJpyInput").value);
+    if (!isNaN(myrRate) && myrRate > 0) {
+      document.getElementById("jpyToMyrInput").value = (1 / myrRate).toFixed(4);
+      myrRates.JPY = myrRate;
+    }
+  }
+
+  function getConversionRate() {
+    const rate = parseFloat(document.getElementById("jpyToMyrInput").value);
+    return (!isNaN(rate) && rate > 0) ? rate : OFFLINE_JPY_TO_MYR;
+  }
+
+  function getReverseRate() {
+    const rate = parseFloat(document.getElementById("myrToJpyInput").value);
+    return (!isNaN(rate) && rate > 0) ? rate : OFFLINE_MYR_TO_JPY;
+  }
+
+  function syncBudgetFromJPY() {
+    const jpyBudget = parseFloat(document.getElementById("budgetInputJPY").value);
+    document.getElementById("budgetInputMYR").value = !isNaN(jpyBudget) ? (jpyBudget * getConversionRate()).toFixed(2) : "";
+  }
+
+  function syncBudgetFromMYR() {
+    const myrBudget = parseFloat(document.getElementById("budgetInputMYR").value);
+    document.getElementById("budgetInputJPY").value = !isNaN(myrBudget) ? (myrBudget * getReverseRate()).toFixed(0) : "";
+  }
+
+  function fetchLiveExchangeRate() {
+    const statusEl = document.getElementById("rateStatus");
+    fetch('https://open.er-api.com/v6/latest/MYR')
+      .then(res => {
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
+      .then(data => {
+        if (data && data.rates && data.rates.JPY) {
+          Object.keys(myrRates).forEach(code => {
+            if (data.rates[code]) myrRates[code] = data.rates[code];
+          });
+          myrRates.MYR = 1;
+
+          const liveMyrToJpy = data.rates.JPY;
+          document.getElementById("jpyToMyrInput").value = (1 / liveMyrToJpy).toFixed(4);
+          document.getElementById("myrToJpyInput").value = liveMyrToJpy.toFixed(2);
+          
+          statusEl.textContent = "● Live";
+          statusEl.className = "status live";
+
+          syncBudgetFromJPY();
+          convertLeftToRight();
+          updateTable();
+          updateTotals();
+          manualSave();
+        }
+      })
+      .catch(() => {
+        statusEl.textContent = "● Offline";
+        statusEl.className = "status offline";
+      });
+  }
+
+  function addExpense() {
+    const category = document.getElementById("category").value.trim();
+    const amount = parseFloat(document.getElementById("amount").value);
+
+    if (!category || isNaN(amount)) {
+      alert("Enter item and amount.");
+      return;
+    }
+
+    if (editIndex !== null) {
+      expenseList[editIndex] = { category, amount };
+      editIndex = null;
+      document.getElementById("addBtn").textContent = "Add";
+    } else {
+      expenseList.push({ category, amount });
+    }
+
+    updateTable();
+    updateTotals();
+    manualSave();
+    clearInputs();
+  }
+
+  function clearInputs() {
+    document.getElementById("category").value = "";
+    document.getElementById("amount").value = "";
+    editIndex = null;
+    document.getElementById("addBtn").textContent = "Add";
+  }
+
+  function clearTotals() {
+    expenseList = expenseList.map(item => ({ category: item.category, amount: 0 }));
+    totalJPY = 0;
+    updateTable();
+    updateTotals();
+    manualSave();
+  }
+
+  function clearAllExpenses() {
+    if (expenseList.length === 0) return;
+    if (!confirm("Delete all expense items?")) return;
+    expenseList = [];
+    totalJPY = 0;
+    clearInputs();
+    updateTable();
+    updateTotals();
+    manualSave();
+    showToast("Cleared all items");
+  }
+
+  function updateTable() {
+    const container = document.getElementById("expenseListContainer");
+    const clearAllBtn = document.getElementById("clearAllBtn");
+    const rate = getConversionRate();
+    document.getElementById("itemCount").textContent = expenseList.length;
+
+    if (expenseList.length === 0) {
+      clearAllBtn.style.display = "none";
+      container.innerHTML = `<div class="empty">No expenses yet</div>`;
+      return;
+    }
+
+    clearAllBtn.style.display = "inline-block";
+    container.innerHTML = "";
+    expenseList.forEach((item, index) => {
+      const converted = item.amount * rate;
+      const row = document.createElement("div");
+      row.className = "item";
+      row.innerHTML = `
+        <div class="item-name">${item.category}</div>
+        <div class="item-vals">
+          <strong>¥${item.amount.toFixed(0)}</strong>
+          <span>RM${converted.toFixed(2)}</span>
+        </div>
+        <div class="item-btns">
+          <button class="icon-btn" onclick="editExpense(${index})">✏️</button>
+          <button class="icon-btn" onclick="deleteExpense(${index})">🗑️</button>
+        </div>
+      `;
+      container.appendChild(row);
+    });
+  }
+
+  function editExpense(index) {
+    document.getElementById("category").value = expenseList[index].category;
+    document.getElementById("amount").value = expenseList[index].amount;
+    editIndex = index;
+    document.getElementById("addBtn").textContent = "Save";
+    document.getElementById("category").focus();
+  }
+
+  function deleteExpense(index) {
+    expenseList.splice(index, 1);
+    updateTable();
+    updateTotals();
+    manualSave();
+  }
+
+  function updateTotals() {
+    const rate = getConversionRate();
+    totalJPY = expenseList.reduce((sum, item) => sum + item.amount, 0);
+    const totalMYR = totalJPY * rate;
+    
+    document.getElementById("totalJPY").textContent = totalJPY.toFixed(0);
+    document.getElementById("totalMYR").textContent = totalMYR.toFixed(2);
+
+    const budgetJPY = parseFloat(document.getElementById("budgetInputJPY").value) || 0;
+    const budgetMYR = parseFloat(document.getElementById("budgetInputMYR").value) || 0;
+    const remJPY = budgetJPY - totalJPY;
+    const remMYR = budgetMYR - totalMYR;
+    
+    document.getElementById("remainingBudgetJPY").textContent = remJPY.toFixed(0);
+    document.getElementById("remainingBudgetMYR").textContent = remMYR.toFixed(2);
+    document.getElementById("budgetDisplayWrapper").className = remJPY < 0 ? "totals-bar over" : "totals-bar";
+  }
+
+  function manualSave() {
+    saveStateToIndexedDB({
+      expenseList: expenseList,
+      jpyToMyrRate: getConversionRate(),
+      myrToJpyRate: getReverseRate(),
+      myrRates: myrRates,
+      budgetJPY: document.getElementById("budgetInputJPY").value,
+      budgetMYR: document.getElementById("budgetInputMYR").value
+    });
+  }
+
+  async function saveAndDownloadReport() {
+    manualSave();
+    const jpyToMyr = getConversionRate();
+    const myrToJpy = getReverseRate();
+    const budgetJPY = parseFloat(document.getElementById("budgetInputJPY").value) || 0;
+    const budgetMYR = parseFloat(document.getElementById("budgetInputMYR").value) || 0;
+    const totalMYR = totalJPY * jpyToMyr;
+    
+    let txt = `Expense Tracker (Japan) - ${todayStr}\n`;
+    txt += `Rate: 1 JPY = ${jpyToMyr.toFixed(4)} MYR | 1 MYR = ${myrToJpy.toFixed(2)} JPY\n`;
+    txt += `Budget: ¥${budgetJPY.toFixed(0)} (RM${budgetMYR.toFixed(2)})\n\n`;
+
+    if (expenseList.length === 0) {
+      txt += `(No items recorded)\n`;
+    } else {
+      expenseList.forEach(item => {
+        txt += `${item.category}: ¥${item.amount.toFixed(0)} (RM${(item.amount * jpyToMyr).toFixed(2)})\n`;
+      });
+    }
+
+    txt += `\nSpent: ¥${totalJPY.toFixed(0)} (RM${totalMYR.toFixed(2)})\n`;
+    txt += `Remaining: ¥${(budgetJPY - totalJPY).toFixed(0)} (RM${(budgetMYR - totalMYR).toFixed(2)})\n`;
+
+    const fileName = `Japan_Expenses_${todayStr.replace(/ /g, "_")}.txt`;
+    await saveReportFileToIndexedDB(fileName, txt, totalJPY, totalMYR);
+    triggerBlobDownload(fileName, txt);
+    showToast("Saved report");
+  }
+
+  async function loadData() {
+    const savedState = await loadStateFromIndexedDB();
+
+    if (savedState) {
+      if (Array.isArray(savedState.expenseList)) expenseList = savedState.expenseList;
+      if (savedState.myrRates) myrRates = { ...myrRates, ...savedState.myrRates };
+      myrRates.MYR = 1;
+
+      document.getElementById("jpyToMyrInput").value = (savedState.jpyToMyrRate || OFFLINE_JPY_TO_MYR).toFixed(4);
+      document.getElementById("myrToJpyInput").value = (savedState.myrToJpyRate || OFFLINE_MYR_TO_JPY).toFixed(2);
+
+      if (savedState.budgetJPY !== undefined) {
+        document.getElementById("budgetInputJPY").value = savedState.budgetJPY;
+        if (savedState.budgetMYR !== undefined) {
+          document.getElementById("budgetInputMYR").value = savedState.budgetMYR;
+        } else {
+          syncBudgetFromJPY();
+        }
+      }
+    } else {
+      document.getElementById("jpyToMyrInput").value = OFFLINE_JPY_TO_MYR.toFixed(4);
+      document.getElementById("myrToJpyInput").value = OFFLINE_MYR_TO_JPY.toFixed(2);
+    }
+
+    await updateSavedFilesBadge();
+    convertLeftToRight();
+    updateTable();
+    updateTotals();
+    fetchLiveExchangeRate();
+  }
+
+  window.onload = loadData;
+</script>
+
+</body>
+</html>
